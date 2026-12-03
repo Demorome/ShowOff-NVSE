@@ -600,6 +600,8 @@ public:
 		return refID;
 	}
 
+	ModInfo* GetFile(int32_t aiIndex) const;
+
 	bool IsInventoryObject() const;
 
 	bool HasScript();

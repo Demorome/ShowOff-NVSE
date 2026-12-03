@@ -2,10 +2,34 @@
 #include "GameAPI.h"
 #include "GameObjects.h"
 #include "GameData.h"
+#include <netimmerse.h>
 
 #include "jip_nvse.h"
 
 #include <ranges>
+
+__declspec(noinline) const char* __fastcall StandardizePath(char* apPath, uint32_t auiLength) {
+	if (apPath) {
+		const uint32_t uiLength = auiLength ? auiLength : strlen(apPath);
+		std::for_each(apPath, apPath + uiLength, [](char& arChar) {
+			if (arChar == '/')
+				arChar = '\\';
+			else
+				arChar = tolower(arChar);
+		});
+	}
+	return apPath;
+}
+
+std::string& __fastcall StandardizePath(std::string& arString) {
+	StandardizePath(arString.data(), arString.size());
+	return arString;
+}
+
+std::string_view& __fastcall StandardizePath(std::string_view& arString) {
+	StandardizePath(const_cast<char*>(arString.data()), arString.size());
+	return arString;
+}
 
 // From JIP
 memcpy_t MemCopy = memcpy, MemMove = memmove;
@@ -1636,12 +1660,17 @@ __declspec(naked) uint8_t* __fastcall GetAuxBuffer(AuxBuffer& buffer, uint32_t r
 	}
 }
 
-// From kNVSE
-std::string GetCurPath()
-{
-	char path[MAX_PATH];
-	GetCurrentDirectory(MAX_PATH, path);
-	return path;
+__declspec(noinline) static const NiFixedString& GetCurrentDirectoryPath() {
+	static NiFixedString strCurrentDir(
+		[]() -> NiFixedString {
+			char cPath[MAX_PATH];
+			GetCurrentDirectory(MAX_PATH, cPath);
+			StandardizePath(cPath);
+			return cPath;
+		}() 
+	);
+	
+	return strCurrentDir;
 }
 
 // From kNVSE
@@ -1829,15 +1858,18 @@ __declspec(noinline) uint8_t* AuxBuffer::Get(uint32_t bufIdx, uint32_t reqSize)
 	return auxBuf->ptr;
 }
 
-std::pair<std::string, std::string_view> GetFullPath(std::string &&relativePath)
-{
-	std::ranges::replace(relativePath, '/', '\\');
-	auto curPath = GetCurPath();
-	auto const curPathSize = curPath.size();
-	auto const rel_path_size = relativePath.size();
-	std::string JSON_FullPath = std::move(curPath) + "\\" + std::move(relativePath);
-	std::string_view json_rel_path_view = { &JSON_FullPath[curPathSize + 1], rel_path_size };
-	return std::make_pair(std::move(JSON_FullPath), json_rel_path_view);
+std::pair<std::string, std::string_view> GetFullPath(std::string &&relativePath) {
+	const NiFixedString& rCurrentDir = GetCurrentDirectoryPath();
+	StandardizePath(relativePath);
+	const uint32_t uiDirPathSize = rCurrentDir.GetLength();
+	const uint32_t uiRelPathSize = relativePath.size();
+	std::string strFullPath;
+	strFullPath.reserve(uiRelPathSize + uiDirPathSize + 2);
+	strFullPath += rCurrentDir.c_str();
+	strFullPath += "\\";
+	strFullPath += std::move(relativePath);
+	const std::string_view svRelPath = { &strFullPath[uiDirPathSize + 1], uiRelPathSize };
+	return std::make_pair(std::move(strFullPath), std::move(svRelPath));
 }
 
 //Mutates the entry string by inserting a null character where the first delimiter is found.

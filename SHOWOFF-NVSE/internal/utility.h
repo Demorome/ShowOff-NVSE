@@ -6,6 +6,13 @@
 #include "PluginAPI.h"
 
 class TESForm;
+class NiFixedString;
+
+const char* __fastcall StandardizePath(char* apPath, uint32_t auiLength = 0);
+
+std::string& __fastcall StandardizePath(std::string& arString);
+
+std::string_view& __fastcall StandardizePath(std::string_view& arString);
 
 // From JIP
 extern const double
@@ -304,7 +311,6 @@ uint8_t* __fastcall GetAuxBuffer(AuxBuffer& buffer, uint32_t reqSize);
 
 // From kNVSE
 void Log(const std::string& msg);
-std::string GetCurPath();
 
 #if 0
 // From kNVSE

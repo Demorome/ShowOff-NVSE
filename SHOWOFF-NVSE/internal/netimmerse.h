@@ -39,6 +39,59 @@ class NiTriShape;
 
 typedef FixedTypeArray<hkpWorldObject*, 0x40> ContactObjects;
 
+class NiGlobalStringTable {
+public:
+	using GlobalStringHandle = char*;
+
+	static char* GetRealBufferStart(const GlobalStringHandle& arHandle) noexcept {
+		return (static_cast<char*>(arHandle) - 2 * sizeof(size_t));
+	}
+
+	static uint32_t GetLength(const GlobalStringHandle& arHandle) noexcept {
+		if (!arHandle) [[unlikely]]
+			return 0;
+
+		size_t* pBuffer = reinterpret_cast<size_t*>(GetRealBufferStart(arHandle));
+		return static_cast<uint32_t>(pBuffer[1]);
+	}
+};
+
+class NiFixedString {
+public:
+	constexpr NiFixedString() noexcept : m_kHandle(nullptr) {};
+	constexpr NiFixedString(std::nullptr_t) noexcept : m_kHandle(nullptr) {};
+	NiFixedString(const char* apString) noexcept { ThisCall(0x438170, this, apString); }
+	NiFixedString(const NiFixedString& arString) noexcept { ThisCall(0x48AF40, this, &arString); }
+	NiFixedString(NiFixedString&& arString) noexcept { m_kHandle = arString.m_kHandle; arString.m_kHandle = nullptr; }
+	~NiFixedString() noexcept { ThisCall(0x4381B0, this); m_kHandle = nullptr; }
+
+	NiGlobalStringTable::GlobalStringHandle m_kHandle;
+
+	NiFixedString& operator=(const char* apString) noexcept { return ThisCall<NiFixedString&>(0xA2E750, this, apString); }
+	NiFixedString& operator=(const NiFixedString& arString) noexcept { return ThisCall<NiFixedString&>(0x43BA10, this, &arString); }
+	NiFixedString& operator=(NiFixedString&& arString) noexcept {
+		if (m_kHandle != arString.m_kHandle) {
+			auto kTmp = m_kHandle;
+			m_kHandle = arString.m_kHandle;
+			arString.m_kHandle = kTmp;
+		}
+		return *this;
+	}
+
+	friend bool operator==(const NiFixedString& arString, std::nullptr_t) noexcept { return arString.m_kHandle == nullptr; }
+	friend bool operator==(const NiFixedString& arString1, const NiFixedString& arString2) noexcept { return arString1.m_kHandle == arString2.m_kHandle; }
+	friend bool operator==(const NiFixedString& arString, const char* apString) noexcept { return ThisCall<bool>(0xA305E0, &arString, apString); }
+	friend bool operator==(const char* apString, const NiFixedString& arString) noexcept { return ThisCall<bool>(0xA305E0, &arString, apString); }
+
+	operator const char* () const noexcept { return m_kHandle; }
+
+	operator bool() const noexcept { return m_kHandle != nullptr; }
+
+	const char* c_str() const noexcept { return m_kHandle; }
+
+	uint32_t GetLength() const noexcept { return NiGlobalStringTable::GetLength(m_kHandle); }
+};
+
 class NiMemObject
 {
 	NiMemObject();
