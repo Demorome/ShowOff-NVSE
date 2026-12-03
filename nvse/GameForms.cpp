@@ -413,6 +413,10 @@ bool BGSPerk::GetActorCanPickPerk(Actor* actor)
 		actor->GetLevel() >= this->data.minLevel;
 }
 
+ModInfo* TESForm::GetFile(int32_t aiIndex) const {
+	return ThisCall<ModInfo*>(0x484E60, this, aiIndex);
+}
+
 bool TESForm::IsInventoryObject() const
 {
 	typedef bool (*_IsInventoryObjectType)(uint32_t formType);
